@@ -6,3 +6,6 @@ app/inference_pb2.py
 app/inference_pb2_grpc.py
 app/inference_pb2.pyi
 *.log
+logs/
+bin/
+.prom/
