@@ -41,14 +41,14 @@ powershell -File scripts\bench.ps1 -Requests 1000000 -Concurrency 256 -Workers 4
 
 | Piece | Where | Notes |
 |---|---|---|
-| HTTP API with API-key auth | `app/gateway.py` | `POST /v1/infer`, 401 for bad keys |
+| HTTP API with API-key auth | `app/gateway.py` | `POST /v1/infer`, 401 for bad keys; `X-Request-ID` on every response (a caller-supplied id is reused); `/healthz` liveness and `/readyz` readiness (503 if the worker is unreachable) |
 | Per-key token-bucket rate limiting | `app/ratelimit.py` | 429 with a `Retry-After` header |
 | gRPC link to the model worker | `proto/inference.proto`, `app/worker.py` | per-call deadline; gRPC errors mapped to 404/503/504 |
 | Prometheus metrics | gateway `/metrics/`, worker `:9101` | request counts, latency histograms, in-flight, rate-limited, upstream errors; multi-process aggregation |
 | ClickHouse request log | `app/sink.py`, `queries.sql` | batched async inserts that never block a request |
 | Load generator | `loadtest/go/` (fast), `loadtest/load.py` (simple Python) | fixed request count, latency percentiles |
 | Benchmark runner | `scripts/bench.ps1` | starts the stack, runs the load, saves environment, results and metrics |
-| Tests and CI | `tests/`, `.github/workflows/ci.yml` | 13 tests; Go vet/build of the load generator |
+| Tests and CI | `tests/`, `.github/workflows/ci.yml` | 19 tests; Go vet/build of the load generator |
 | Docker Compose stack | `docker-compose.yml`, `prometheus.yml` | gateway, worker, ClickHouse, Prometheus |
 
 ## Status
@@ -57,7 +57,7 @@ powershell -File scripts\bench.ps1 -Requests 1000000 -Concurrency 256 -Workers 4
 |---|---|
 | Gateway, auth, rate limiter, gRPC worker | Working; load tested at 1M requests |
 | Prometheus metrics, including multi-process aggregation | Verified (totals match the request count exactly) |
-| Unit and gateway tests | 13 passing |
+| Unit and gateway tests | 19 passing |
 | ClickHouse sink | **Written but not yet run end to end.** Docker was not running when this was built. The sink disables itself if ClickHouse is unreachable. |
 | Docker Compose stack | **Not yet run**, for the same reason |
 | Grafana dashboards, OpenTelemetry tracing | Not built yet |
