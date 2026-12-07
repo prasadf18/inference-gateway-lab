@@ -1,0 +1,20 @@
+{
+  "url": "http://127.0.0.1:18080",
+  "requests": 1000000,
+  "concurrency": 256,
+  "duration_seconds": 741.4192283,
+  "requests_per_second": 1348.7645880089997,
+  "status_counts": {
+    "200": 1000000
+  },
+  "transport_errors": 0,
+  "latency_ms_ok": {
+    "max": 530.124,
+    "mean": 189.763349741,
+    "p50": 176.836,
+    "p90": 248.695,
+    "p95": 267.052,
+    "p99": 312.47,
+    "p999": 389.801
+  }
+}

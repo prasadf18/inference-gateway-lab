@@ -1,0 +1,3 @@
+gateway_requests_total{customer="benchmark",model="small",status="200"} 334004.0
+gateway_requests_total{customer="benchmark",model="medium",status="200"} 334000.0
+gateway_requests_total{customer="benchmark",model="large",status="200"} 333996.0
