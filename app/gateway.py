@@ -4,6 +4,7 @@ Authenticates callers by API key, rate limits per key, forwards the request to a
 model worker over gRPC, records Prometheus metrics, and logs every request to
 ClickHouse.
 """
+import asyncio
 import os
 import time
 from contextlib import asynccontextmanager
@@ -21,6 +22,7 @@ from sink import ClickHouseSink
 
 WORKER_ADDR = os.getenv("WORKER_ADDR", "localhost:50051")
 WORKER_TIMEOUT = float(os.getenv("WORKER_TIMEOUT_SECONDS", "2.0"))
+READY_TIMEOUT = float(os.getenv("READY_TIMEOUT_SECONDS", "1.0"))
 
 # API_KEYS="key:customer:requests_per_second:burst,..."
 DEFAULT_KEYS = "demo-key:acme:100:200,free-key:freeloader:5:10"
@@ -89,6 +91,17 @@ class InferBody(BaseModel):
 @app.get("/healthz")
 async def healthz():
     return {"ok": True, "clickhouse_sink": sink.enabled}
+
+
+@app.get("/readyz")
+async def readyz():
+    """Readiness, as opposed to liveness: only report ready when the worker is reachable,
+    so a load balancer stops sending traffic to a gateway that cannot serve it."""
+    try:
+        await asyncio.wait_for(app.state.channel.channel_ready(), timeout=READY_TIMEOUT)
+    except asyncio.TimeoutError:
+        raise HTTPException(status_code=503, detail="worker not reachable")
+    return {"ready": True}
 
 
 @app.post("/v1/infer")

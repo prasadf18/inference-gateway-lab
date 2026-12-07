@@ -1,4 +1,5 @@
 """Gateway behaviour tests with a fake gRPC stub, so no worker process is needed."""
+import asyncio
 import os
 import sys
 
@@ -117,3 +118,26 @@ def test_error_responses_also_carry_a_request_id(client):
     r = post(client)  # no API key -> 401
     assert r.status_code == 401
     assert r.headers.get("x-request-id")
+
+
+class FakeChannel:
+    def __init__(self, ready: bool):
+        self.ready = ready
+
+    async def channel_ready(self):
+        if not self.ready:
+            await asyncio.sleep(10)  # never becomes ready; wait_for times it out
+
+    async def close(self):
+        pass
+
+
+def test_readyz_is_ok_when_worker_channel_is_ready(client):
+    gateway.app.state.channel = FakeChannel(ready=True)
+    assert client.get("/readyz").json() == {"ready": True}
+
+
+def test_readyz_is_503_when_worker_is_unreachable(client, monkeypatch):
+    monkeypatch.setattr(gateway, "READY_TIMEOUT", 0.05)
+    gateway.app.state.channel = FakeChannel(ready=False)
+    assert client.get("/readyz").status_code == 503
