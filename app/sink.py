@@ -40,7 +40,7 @@ ORDER BY (customer, ts)
 
 SINK_ROWS = Counter("sink_rows_written_total", "Rows written to ClickHouse")
 SINK_DROPPED = Counter("sink_rows_dropped_total", "Rows dropped (queue full or insert failed)")
-SINK_QUEUE = Gauge("sink_queue_depth", "Rows waiting to be written")
+SINK_QUEUE = Gauge("sink_queue_depth", "Rows waiting to be written", multiprocess_mode="livesum")
 
 
 class ClickHouseSink:

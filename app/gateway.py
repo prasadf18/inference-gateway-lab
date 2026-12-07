@@ -11,7 +11,7 @@ from contextlib import asynccontextmanager
 
 import grpc
 from fastapi import FastAPI, Header, HTTPException, Response
-from prometheus_client import Counter, Gauge, Histogram, make_asgi_app
+from prometheus_client import CollectorRegistry, Counter, Gauge, Histogram, make_asgi_app, multiprocess
 from pydantic import BaseModel, Field
 
 import inference_pb2
@@ -45,7 +45,9 @@ LATENCY = Histogram(
     ["model"],
     buckets=(0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5),
 )
-INFLIGHT = Gauge("gateway_inflight_requests", "Requests currently being served")
+INFLIGHT = Gauge(
+    "gateway_inflight_requests", "Requests currently being served", multiprocess_mode="livesum"
+)
 RATE_LIMITED = Counter("gateway_rate_limited_total", "Requests rejected by the limiter", ["customer"])
 UPSTREAM_ERRORS = Counter("gateway_upstream_errors_total", "Worker call failures", ["code"])
 
@@ -63,8 +65,19 @@ async def lifespan(app: FastAPI):
     await app.state.channel.close()
 
 
+def build_metrics_app():
+    """Serve metrics. With several gateway processes (uvicorn --workers N) each
+    process keeps its own counters, so aggregate them through prometheus_client's
+    multiprocess mode, enabled by setting PROMETHEUS_MULTIPROC_DIR."""
+    if os.getenv("PROMETHEUS_MULTIPROC_DIR"):
+        registry = CollectorRegistry()
+        multiprocess.MultiProcessCollector(registry)
+        return make_asgi_app(registry=registry)
+    return make_asgi_app()
+
+
 app = FastAPI(title="inference-gateway-lab", lifespan=lifespan)
-app.mount("/metrics", make_asgi_app())
+app.mount("/metrics", build_metrics_app())
 
 
 class InferBody(BaseModel):
