@@ -1,0 +1,20 @@
+syntax = "proto3";
+
+package inference;
+
+// A stand-in for an ML model server (ASR/TTS/LLM style). The gateway talks to
+// it over gRPC, the way an API layer would talk to a model backend.
+service Inference {
+  rpc Infer(InferRequest) returns (InferReply);
+}
+
+message InferRequest {
+  string model = 1;
+  string prompt = 2;
+}
+
+message InferReply {
+  string text = 1;
+  uint32 tokens = 2;
+  double model_ms = 3;
+}
