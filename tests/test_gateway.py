@@ -90,3 +90,30 @@ def test_metrics_endpoint_exposes_request_counters(client):
     text = client.get("/metrics/").text
     assert "gateway_requests_total" in text
     assert "gateway_request_seconds_bucket" in text
+
+
+def test_response_carries_a_generated_request_id(client):
+    r = post(client, key="k-big")
+    assert r.headers["x-request-id"] == r.json()["id"]
+
+
+def test_client_request_id_is_reused(client):
+    r = client.post(
+        "/v1/infer", json=BODY, headers={"x-api-key": "k-big", "x-request-id": "trace-abc.123"}
+    )
+    assert r.headers["x-request-id"] == "trace-abc.123"
+    assert r.json()["id"] == "trace-abc.123"
+
+
+def test_unsafe_request_id_is_replaced(client):
+    r = client.post(
+        "/v1/infer", json=BODY, headers={"x-api-key": "k-big", "x-request-id": "bad id;<script>"}
+    )
+    assert r.headers["x-request-id"] != "bad id;<script>"
+    assert len(r.headers["x-request-id"]) == 12
+
+
+def test_error_responses_also_carry_a_request_id(client):
+    r = post(client)  # no API key -> 401
+    assert r.status_code == 401
+    assert r.headers.get("x-request-id")

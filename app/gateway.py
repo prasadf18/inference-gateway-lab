@@ -6,16 +6,16 @@ ClickHouse.
 """
 import os
 import time
-import uuid
 from contextlib import asynccontextmanager
 
 import grpc
-from fastapi import FastAPI, Header, HTTPException, Response
+from fastapi import FastAPI, Header, HTTPException, Request, Response
 from prometheus_client import CollectorRegistry, Counter, Gauge, Histogram, make_asgi_app, multiprocess
 from pydantic import BaseModel, Field
 
 import inference_pb2
 import inference_pb2_grpc
+from middleware import RequestIdMiddleware
 from ratelimit import RateLimiter
 from sink import ClickHouseSink
 
@@ -77,6 +77,7 @@ def build_metrics_app():
 
 
 app = FastAPI(title="inference-gateway-lab", lifespan=lifespan)
+app.add_middleware(RequestIdMiddleware)
 app.mount("/metrics", build_metrics_app())
 
 
@@ -91,9 +92,14 @@ async def healthz():
 
 
 @app.post("/v1/infer")
-async def infer(body: InferBody, response: Response, x_api_key: str | None = Header(default=None)):
+async def infer(
+    body: InferBody,
+    request: Request,
+    response: Response,
+    x_api_key: str | None = Header(default=None),
+):
     started = time.perf_counter()
-    request_id = uuid.uuid4().hex[:12]
+    request_id = request.state.request_id
 
     account = API_KEYS.get(x_api_key or "")
     if account is None:
